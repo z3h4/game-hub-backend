@@ -38,6 +38,6 @@ group :development, :test do
   gem "rubocop-rails-omakase", require: false
 end
 
-gem "faraday", "~> 2.15"
+gem "faraday", "~> 2.16"
 gem "dotenv-rails", "~> 3.2"
 gem "json", "< 3.0"
