@@ -85,6 +85,10 @@ module Igdb
       end
     end
 
+    def genre(id)
+      genres[:results].find { |g| g[:id] == id.to_i }
+    end
+
     # Returns { count:, results: [{ id:, name:, slug:, platform_ids:, platforms: [...] }] }
     def platform_families
       Rails.cache.fetch(PLATFORM_FAMILY_CACHE_KEY, expires_in: 1.day) do
