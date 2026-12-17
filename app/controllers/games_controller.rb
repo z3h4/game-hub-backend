@@ -6,7 +6,7 @@ class GamesController < ApplicationController
       platforms:       params[:platforms],
       platform_family: params[:platform_family],
       ordering:        params[:ordering],
-      page:            params[:page] || 1,
+      cursor:          params[:cursor],
       limit:           params[:limit] || 24
     )
     render json: result

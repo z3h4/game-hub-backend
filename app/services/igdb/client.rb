@@ -28,43 +28,46 @@ module Igdb
       cover.image_id genres.name platforms.name platforms.platform_family.name platforms.platform_family.slug
     ].join(", ").freeze
 
-    # Returns { count:, results: [...], has_more: bool }
-    def games(search: nil, genre: nil, platforms: nil, platform_family: nil, ordering: nil, page: 1, limit: 24)
-      page         = [ page.to_i, 1 ].max
+    # Returns { count:, results:, next_cursor:, previous_cursor:, ordering: }
+    def games(search: nil, genre: nil, platforms: nil, platform_family: nil, ordering: nil, cursor: nil, limit: 24)
       limit        = limit.to_i.clamp(1, 50)
-      offset       = (page - 1) * limit
       genre_id     = genre.to_i.positive? ? genre.to_i : nil
       platform_ids = parse_ids(platforms)
+      term         = sanitize(search)
 
       if platform_family.present?
         family_ids   = platform_family(platform_family)&.dig(:platform_ids) || []
         platform_ids = platform_ids.empty? ? family_ids : (platform_ids & family_ids)
       end
 
-      order = parse_ordering(ordering)
+      order       = parse_ordering(ordering)
+      fingerprint = Cursor.fingerprint(term, genre_id, platform_ids.sort, order[:value])
+      offset      = resolve_offset(cursor, fingerprint)
 
       conditions = []
       conditions << "genres = (#{genre_id})" if genre_id
       conditions << "platforms = (#{platform_ids.join(',')})" if platform_ids.any?
-      conditions << "cover != null" if search.blank?
-      conditions.concat(ordering_conditions(order)) if search.blank?
+      conditions << "cover != null" if term.blank?
+      conditions.concat(ordering_conditions(order)) if term.blank?
 
       lines = []
-      lines << %(search "#{sanitize(search)}";) if search.present?
+      lines << %(search "#{term}";) if term.present?
       lines << "fields #{FIELDS};"
       lines << "where #{conditions.join(' & ')};" if conditions.any?
       # IGDB does not allow `sort` together with `search`
-      lines << "sort #{order[:field]} #{order[:direction]};" if search.blank?
-      lines << "limit #{limit + 1};"
+      lines << "sort #{order[:field]} #{order[:direction]};" if term.blank?
+      lines << "limit #{limit + 1};" # one extra row tells us whether a next page exists
       lines << "offset #{offset};"
 
-      rows = post("games", lines.join(" "))
+      rows     = post("games", lines.join(" "))
+      has_more = rows.size > limit
 
       {
-        count:    rows.size,
-        results:  rows.first(limit).map { |g| serialize(g) },
-        has_more: rows.size > limit,
-        ordering: search.blank? ? order[:value] : nil # nil = no sort applied (search results use relevance)
+        count:           [ rows.size, limit ].min,
+        results:         rows.first(limit).map { |g| serialize(g) },
+        next_cursor:     has_more ? Cursor.encode(offset: offset + limit, fingerprint: fingerprint) : nil,
+        previous_cursor: offset.positive? ? Cursor.encode(offset: [ offset - limit, 0 ].max, fingerprint: fingerprint) : nil,
+        ordering:        term.blank? ? order[:value] : nil # nil = relevance (search results)
       }
     end
 
@@ -261,6 +264,16 @@ module Igdb
       else # name, added
         []
       end
+    end
+
+    def resolve_offset(token, fingerprint)
+      return 0 if token.blank?
+
+      data = Cursor.decode(token)
+      raise ApiError.new("Invalid cursor", 400) if data.nil?
+      raise ApiError.new("Cursor does not match the current filters", 400) if data[:fingerprint] != fingerprint
+
+      data[:offset]
     end
   end
 end
