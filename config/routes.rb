@@ -10,5 +10,6 @@ Rails.application.routes.draw do
   get "/api/games", to: "games#index"
   get "/api/genres", to: "genres#index"
   get "/api/genres/:id", to: "genres#show", constraints: { id: /\d+/ }
-  get "/api/platform_families",     to: "platform_families#index"
+  get "/api/platform_families", to: "platform_families#index"
+  get "/api/platform_families/:id", to: "platform_families#show", constraints: { id: /\d+/ }
 end

@@ -6,7 +6,7 @@ class PlatformFamiliesController < ApplicationController
   end
 
   def show
-    family = Igdb::Client.new.platform_family(params[:id])
+    family = Igdb::Client.new.platform(params[:id])
     return render json: { error: "Platform family not found" }, status: :not_found unless family
 
     render json: family

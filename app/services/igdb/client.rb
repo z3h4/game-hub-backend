@@ -118,6 +118,10 @@ module Igdb
       end
     end
 
+    def platform(id)
+      platform_families[:results].find { |p| p[:id] == id.to_i }
+    end
+
     private
 
     def post(endpoint, body, retried: false)
